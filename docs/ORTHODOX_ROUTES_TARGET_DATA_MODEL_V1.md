@@ -628,6 +628,8 @@ The additional [participant disclosure guard](BACKEND_DELETION_DISCLOSURE_BOUNDA
 
 The separate ungranted [deletion transport phase](BACKEND_DELETION_TRANSPORT_CLOSURE.md) requires deleting standing and atomically closes owned nonterminal sources/pending responses while cancelling future agreements through the existing capacity/Restore/notification rules. Busy graphs fail for retry; immutable snapshots/contacts/places and prior terminal history remain. No public deletion command, account-state transition or erasure is introduced.
 
+The prepared [Auth revocation adapter](BACKEND_DELETION_AUTH_REVOCATION.md) retains the opaque restrictive Auth FK target through selected-provider soft deletion while disabling login/sessions and clearing provider identity metadata. The shared actor/current-email guards also reject canonical Auth-deleted standing before App materialization, preventing stale-JWT recreation. No FK is weakened and no public deletion or full application erasure is activated. Native Auth audit and the protected ledger/restore remain separate responsibilities.
+
 ## 21. Backup and restore relationships
 
 Database exports contain Storage object metadata and checksums, not the objects themselves. A backup manifest links:

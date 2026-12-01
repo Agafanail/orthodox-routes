@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { revokeDeletionAuthSubject } from '../src/lib/account-deletion/auth-revocation.ts';
 
@@ -80,9 +81,35 @@ export async function verifyDeletionAuthRevocation({ url, publicKey, serviceRole
     assert.equal(sql(`select app.current_email_is_verified(${literal(preAccount.id)}::uuid);`), 'f');
     const prePrivateRead = await client(publicKey, preSession.access).schema('api').rpc('current_account');
     assert.equal(Boolean(prePrivateRead.error), true, 'An actually deleted pre-account identity retained application access.');
+    const ineligible = await client(publicKey, preSession.access).schema('api').rpc('current_eligibility');
+    assert.equal(Boolean(ineligible.error), false); assert.equal(ineligible.data?.eligible, false);
+
+    const definitions = () => sql(`select jsonb_agg(jsonb_build_object('oid', oid, 'body', md5(pg_get_functiondef(oid)),
+      'acl', proacl::text, 'mode', provolatile, 'definer', prosecdef, 'config', proconfig) order by oid)
+      from pg_proc where oid in ('app.current_actor_id()'::regprocedure, 'app.current_email_is_verified(uuid)'::regprocedure);`);
+    const expected = definitions();
+    const migration = (name) => readFileSync(new URL(`../supabase/migrations/${name}.sql`, import.meta.url), 'utf8');
+    const guard = migration('20261201110000_auth_deleted_identity_boundary');
+    sql(guard); assert.equal(definitions(), expected);
+    sql(`${migration('20261029140000_account_lifecycle_read_boundary')}
+      ${migration('20261020130000_verified_email_binding')} ${guard}`);
+    assert.equal(definitions(), expected);
+    for (const role of ['anon', 'authenticated', 'service_role', 'orthodox_routes_church_operator']) {
+      for (const signature of ['app.current_actor_id()', 'app.current_email_is_verified(uuid)']) {
+        assert.equal(sql(`select has_function_privilege(${literal(role)}, ${literal(signature)}, 'EXECUTE');`), 'f');
+      }
+    }
+    assert.equal(sql(`select count(*) from pg_proc where oid in ('app.current_actor_id()'::regprocedure,
+      'app.current_email_is_verified(uuid)'::regprocedure) and provolatile = 's' and proconfig @> array['search_path=""'];`), '2');
+    assert.equal(sql(`select count(*) from pg_proc where (oid = 'app.current_actor_id()'::regprocedure and not prosecdef)
+      or (oid = 'app.current_email_is_verified(uuid)'::regprocedure and prosecdef);`), '2');
+    const normalAccount = await witnessSession.actor.schema('api').rpc('create_account', {
+      p_display_name: 'Synthetic Unrelated Witness', p_preferred_language: 'en', p_phone_e164: null,
+    });
+    assert.equal(Boolean(normalAccount.error), false, 'Normal verified pre-account registration was broken.');
     assert.equal(Boolean((await witnessSession.actor.auth.getUser(witnessSession.access)).error), false);
     assert.equal(Boolean((await witnessSession.actor.auth.refreshSession({ refresh_token: witnessSession.refresh })).error), false);
-    process.stdout.write('Deletion Auth revocation verified: actual soft deletion with retained FK targets, metadata/identity clearing, two-session revocation, refresh/login refusal, stale real JWT denial including pre-account resurrection, unchanged tombstone retry and unrelated session preservation.\n');
+    process.stdout.write('Deletion Auth revocation verified: actual soft deletion with retained FK targets, metadata/identity clearing, two-session revocation, refresh/login refusal, stale real JWT denial including pre-account resurrection, unchanged tombstone retry, normal registration/unrelated session preservation and composed migration/mode/ACL replay.\n');
   } finally {
     for (const subject of subjects) {
       sql(`delete from app.account where id = ${literal(subject.id)}::uuid;`);
