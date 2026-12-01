@@ -682,3 +682,8 @@ Before the remaining executable target domain migrations are written, owner/lega
 ## 24. Approval status
 
 This logical model is approved as the canonical target model for Backend and Integration Architecture V1. It intentionally stops before a complete executable target schema, remaining domain migrations, production legal-document seeds, provider configuration, or remote infrastructure. Versioned local migrations and the configured application mode now materialize the approved Auth-linked account/eligibility, contextual registration, and Core transport/response/agreement subset described above; Maps and later target entities remain unimplemented. The model's approval completes the backend and integration architecture roadmap phase alongside the approved architecture document, but it does not authorize implementation of later phases.
+
+
+## Target clarification — 2026-12-01
+
+The [approved owner decisions](UX_COPY_CONSOLIDATED_OWNER_DECISIONS_2026-12-01.md) supersede mandatory deletion-purpose email consent as a target requirement. The existing email-intent model and delivery contracts above describe implemented preparation, not the new approved execution contract. Do not activate that sender or infer execution authority from its consent records. Design the new authenticated explicit-action contract separately while preserving fresh identity checks, current membership and domain-state guards, atomicity, idempotency, audit, revocation and retention. The protected export structures remain available for authorized handling of lawful requests via Help; no ordinary self-service export screen is intended. No schema migration is performed by this document.
