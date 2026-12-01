@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { syntheticAccountStanding } from './synthetic-account-standing';
 
 type FixtureUser = {
   role: 'passenger' | 'driver' | 'other';
@@ -281,6 +282,35 @@ test('protects the Core agreement boundary across real isolated browser sessions
       const place = await rpc(otherContext, data, 'get_agreement_exact_place', { p_agreement_id: agreementId });
       expect(await contacts.json()).toBeNull();
       expect(await place.json()).toBeNull();
+    });
+
+    await test.step('participant deletion closes fresh disclosure in desktop and mobile application payloads', async () => {
+      const standing = syntheticAccountStanding(data.api.url, passenger);
+      const originalViewport = driverPage.viewportSize();
+      try {
+        for (const state of ['deleting', 'deleted'] as const) {
+          standing.set(state);
+          for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+            await driverPage.setViewportSize(viewport);
+            const payload = await captureApplicationPayloads(driverPage, async () => {
+              await driverPage.goto(`${data.churchUrl}?reveal=${agreementId}`);
+              await expect(driverPage.getByText(`Вы вошли как ${driver.name}.`)).toBeVisible();
+              await expect(driverPage.getByRole('button', { name: 'Показать контакт и точное место' })).toHaveCount(0);
+            });
+            expectMarkersAbsent(payload, [passenger.email, passenger.phone, data.markers.passengerExactPlace],
+              'Deleted-participant counterparty application payload');
+            const contacts = await rpc(driverContext, data, 'get_agreement_contacts', { p_agreement_id: agreementId });
+            const places = await rpc(driverContext, data, 'get_agreement_exact_place', { p_agreement_id: agreementId });
+            expect((await contacts.json()) === null).toBe(true);
+            expect((await places.json()) === null).toBe(true);
+          }
+        }
+      } finally {
+        standing.restore();
+        if (originalViewport) await driverPage.setViewportSize(originalViewport);
+      }
+      await driverPage.goto(data.churchUrl);
+      await expect(driverPage.getByRole('button', { name: 'Показать контакт и точное место' })).toBeVisible();
     });
 
     await test.step('driver cancellation stays private until the passenger reviews and explicitly republishes', async () => {

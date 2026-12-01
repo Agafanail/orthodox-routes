@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 // Reuse the actually signed pending-change participants in the disposable My Trips
 // verifier. App standing is a source-state fixture, not Auth revocation/deletion.
@@ -64,5 +65,18 @@ export async function verifyDeletionDisclosureBoundary({ agreementId, passenger,
     for (const subject of participants) restore(subject);
     assert.equal(fingerprint(), before, 'Disclosure checks mutated agreement/snapshots/contacts/standing.');
   }
-  process.stdout.write('Deletion disclosure boundary verified: active counterparty denied contact/exact/proposed details for either deleting/deleted participant, restricted disclosure retained, source standing restored and immutable history preserved.\n');
+  const definitions = () => sql(`select jsonb_agg(jsonb_build_object('oid', oid, 'definition', md5(pg_get_functiondef(oid)),
+    'acl', proacl::text, 'mode', provolatile, 'definer', prosecdef, 'config', proconfig) order by oid)
+    from pg_proc where oid in ('app.agreement_disclosure_participants_available(uuid)'::regprocedure,
+      'api.get_agreement_contacts(uuid)'::regprocedure, 'api.get_agreement_exact_place(uuid)'::regprocedure,
+      'api.current_ride_agreements()'::regprocedure, 'api.get_my_trip_details(uuid)'::regprocedure);`);
+  const expected = definitions();
+  sql(readFileSync(new URL('../supabase/migrations/20261201090000_deletion_disclosure_boundary.sql', import.meta.url), 'utf8'));
+  assert.equal(definitions(), expected);
+  for (const role of ['anon', 'authenticated', 'service_role', 'orthodox_routes_church_operator']) {
+    assert.equal(sql(`select has_function_privilege(${literal(role)}, 'app.agreement_disclosure_participants_available(uuid)', 'EXECUTE');`), 'f');
+  }
+  assert.equal(sql(`select count(*) from pg_proc where oid = 'app.agreement_disclosure_participants_available(uuid)'::regprocedure
+    and provolatile = 's' and not prosecdef and proconfig @> array['search_path=""'];`), '1');
+  process.stdout.write('Deletion disclosure boundary verified: active counterparty denied contact/exact/proposed details for either deleting/deleted participant, restricted disclosure retained, source standing restored, immutable history preserved and migration/mode/ACL replay.\n');
 }
