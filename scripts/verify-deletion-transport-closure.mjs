@@ -44,6 +44,13 @@ export async function verifyDeletionTransportClosure({ clients, identities, chur
     const request = await publishRequest(0, church, isoAfter(offset, 15), `DELETION_${state.toUpperCase()}`);
     sql(`update app.passenger_request set status = ${literal(state)} where public_id = ${literal(request.request_id)}::uuid;`);
   }
+  const racingRequest = await publishRequest(2, church, isoAfter(54, 16), 'DELETION_RACING_CONFIRM');
+  const racingOffer = await publishOccurrence(church, isoAfter(54, 16), 'DELETION_RACING_CONFIRM');
+  const racingResponse = await rpc(clients[3], 'submit_driver_response', {
+    p_client_key: randomUUID(), p_occurrence_id: racingOffer.occurrence_id,
+    p_request_id: racingRequest.request_id, p_place_id: await requestPlaceId(church, racingRequest.request_id),
+    p_offered_passenger_count: 1,
+  });
   const accounts = identities.map((value) => `${literal(value.id)}::uuid`).join(',');
   const profile = sql(`select jsonb_agg(to_jsonb(item) order by id) from app.account as item where id in (${accounts});`);
   const historyIds = sql(`select coalesce(jsonb_agg(id order by id), '[]'::jsonb) from app.ride_agreement
@@ -83,7 +90,9 @@ export async function verifyDeletionTransportClosure({ clients, identities, chur
     ${expectSqlFailure(`app.close_deleting_account_transport(${literal(randomUUID())}::uuid)`, 'P0002')}`);
   for (const role of ['anon', 'authenticated', 'service_role', 'orthodox_routes_church_operator']) {
     assert.equal(sql(`select has_function_privilege(${literal(role)}, 'app.close_deleting_account_transport(uuid)', 'EXECUTE');`), 'f');
-    sql(`begin; set local role ${role}; ${expectSqlFailure(invoke(0), '42501')} rollback;`);
+    // The local postgres role cannot SET the deliberately isolated operator role.
+    // Its actual login denial is covered by the native owner verifier instead.
+    if (role !== 'orthodox_routes_church_operator') sql(`begin; set local role ${role}; ${expectSqlFailure(invoke(0), '42501')} rollback;`);
   }
   assert.equal(fingerprint(), before);
 
@@ -134,8 +143,47 @@ export async function verifyDeletionTransportClosure({ clients, identities, chur
     assert.equal((await rpc(clients[3], 'current_notifications')).some((item) => item.object_id === passengerRide.agreement.agreement_id
       && item.event_type === 'ride.cancelled'), true);
 
-    const second = json(`begin; ${deleting(3)} select ${invoke(3)}; commit;`);
-    assert.equal(second.agreements > 0 && second.responses > 0 && second.occurrences > 0 && second.series > 0, true);
+    const closingMarker = `deletion-commit-${randomUUID()}`;
+    const closing = sqlAsync(`begin; set application_name = ${literal(closingMarker)}; ${deleting(3)}
+      do $$ declare result jsonb; begin result := ${invoke(3)};
+        if not ((result->>'agreements')::integer > 0 and (result->>'responses')::integer > 0
+          and (result->>'occurrences')::integer > 0 and (result->>'series')::integer > 0) then
+          raise exception 'Synthetic driver closure did not exercise the expected sources.';
+        end if; end $$; select pg_sleep(5); commit;`);
+    const racingKey = randomUUID();
+    let pendingConfirmation;
+    try {
+      let ready = false;
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        ready = sql(`select exists(select 1 from pg_stat_activity where application_name = ${literal(closingMarker)} and wait_event = 'PgSleep');`) === 't';
+        if (ready) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.equal(ready, true, 'Driver closure fixture did not hold the completed transaction.');
+      // Real HTTP starts while closure is uncommitted; its response-row wait
+      // must recheck the committed terminal state, not create a late agreement.
+      pendingConfirmation = clients[2].schema('api').rpc('confirm_ride_response', {
+        p_client_key: racingKey, p_response_id: racingResponse.response_id,
+      }).abortSignal(AbortSignal.timeout(12_000)).then((result) => result);
+      let blocked = false;
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        blocked = sql(`select exists(select 1 from pg_stat_activity as waiter
+          where waiter.query like '%confirm_ride_response%' and exists(select 1 from pg_stat_activity as holder
+            where holder.application_name = ${literal(closingMarker)} and holder.pid = any(pg_blocking_pids(waiter.pid))));`) === 't';
+        if (blocked) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.equal(blocked, true, 'Actual counterparty confirmation did not wait for the closure transaction.');
+      const late = await pendingConfirmation;
+      assert.equal(Boolean(late.error), true, 'Concurrent counterparty confirmation survived deletion closure.');
+      assert.equal(['P0002', '42501'].includes(late.error.code), true);
+    } finally {
+      if (pendingConfirmation) await pendingConfirmation;
+      await closing;
+    }
+    assert.equal(sql(`select count(*) from app.ride_agreement where response_id = ${internal('ride_response', racingResponse.response_id)};`), '0');
+    assert.equal(sql(`select count(*) from private.transport_operation where actor_account_id = ${subject(2)}
+      and operation_type = 'confirm_ride_response' and client_key = ${literal(racingKey)}::uuid;`), '0');
     const peer = json(`select jsonb_build_object('full', (select status from app.passenger_request
       where public_id = ${literal(full.request.request_id)}::uuid), 'partial', (select status from app.passenger_request
       where public_id = ${literal(partialRequest.request_id)}::uuid), 'remaining', (select remaining_passengers from app.passenger_request
