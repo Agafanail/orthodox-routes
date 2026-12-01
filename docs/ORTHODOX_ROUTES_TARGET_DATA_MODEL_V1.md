@@ -626,6 +626,8 @@ Initial confirmation clamps its existing contact/exact-data deadline to thirty d
 
 The additional [participant disclosure guard](BACKEND_DELETION_DISCLOSURE_BOUNDARY.md) closes fresh contact/exact/proposed-detail access for an otherwise active counterparty when either referenced account is deleting/deleted. Existing restricted access, caller/participant/state/deadline checks, safe historical envelope and immutable stored snapshots remain; direct readers, list availability and pending-change detail visibility use the same ungranted check. This does not itself cancel agreements, erase data, revoke Auth/push or claim completed deletion.
 
+The separate ungranted [deletion transport phase](BACKEND_DELETION_TRANSPORT_CLOSURE.md) requires deleting standing and atomically closes owned nonterminal sources/pending responses while cancelling future agreements through the existing capacity/Restore/notification rules. Busy graphs fail for retry; immutable snapshots/contacts/places and prior terminal history remain. No public deletion command, account-state transition or erasure is introduced.
+
 ## 21. Backup and restore relationships
 
 Database exports contain Storage object metadata and checksums, not the objects themselves. A backup manifest links:

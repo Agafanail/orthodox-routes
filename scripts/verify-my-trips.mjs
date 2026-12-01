@@ -13,6 +13,7 @@ import { verifyAccountDeletionImpact } from './verify-account-deletion-impact.mj
 import { verifyComplaintRateBoundary } from './verify-complaint-rate-boundary.mjs';
 import { verifyComplaintVerificationBoundary } from './verify-complaint-verification-boundary.mjs';
 import { verifyDeletionDisclosureBoundary } from './verify-deletion-disclosure-boundary.mjs';
+import { verifyDeletionTransportClosure } from './verify-deletion-transport-closure.mjs';
 
 const supabaseCli = fileURLToPath(new URL('../node_modules/supabase/dist/supabase.js', import.meta.url));
 const sections = ['needs_response', 'upcoming', 'listings', 'history'];
@@ -1210,5 +1211,9 @@ await verifyComplaintRateBoundary({ admin, anonymous, clients,
 
 await verifyComplaintVerificationBoundary({ admin, anonymous, clients,
   runSql: (statement) => runSql(container, statement), runSqlAsync: (statement) => runSqlAsync(container, statement) });
+
+await verifyDeletionTransportClosure({ clients, identities, church: churches[0], rpc, arrangeRide,
+  publishRequest, publishOccurrence, requestPlaceId, isoAfter,
+  sql: (statement) => runSql(container, statement), sqlAsync: (statement) => runSqlAsync(container, statement), literal: sqlLiteral });
 
 console.log('Account-scoped My Trips, public board boundaries, and minimal complaint context: authorization, snapshots, expiry, and privacy verification passed.');
