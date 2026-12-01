@@ -5,6 +5,7 @@ import process from 'node:process';
 import { createClient } from '@supabase/supabase-js';
 import { verifyComplaintReporter } from './verify-complaint-reporter.mjs';
 import { verifyAccountDeletionConfirmation } from './verify-account-deletion-confirmation.mjs';
+import { verifyDeletionAuthRevocation } from './verify-deletion-auth-revocation.mjs';
 
 const supabaseCli = fileURLToPath(
   new URL('../node_modules/supabase/dist/supabase.js', import.meta.url),
@@ -481,6 +482,8 @@ try {
 
   await verifyAccountDeletionConfirmation({ admin, url, publicKey, password, container,
     sql: (statement, options) => runSql(container, statement, options) });
+  await verifyDeletionAuthRevocation({ url, publicKey, serviceRoleKey, container,
+    sql: (statement) => runSql(container, statement) });
   process.stdout.write(
     [
       'Account and eligibility foundation verification passed:',
