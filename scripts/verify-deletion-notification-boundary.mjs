@@ -91,7 +91,7 @@ export async function verifyDeletionNotificationBoundary({ admin, actor, account
     // The existing mandatory security-email exception survives ordinary opt-out
     // for a restricted account, but never overrides deletion standing.
     for (const state of ['restricted', 'deleting']) {
-      await prepare('web_push'); remove(); create('account.security.phone_changed'); standing(state);
+      await prepare('web_push'); remove(); create('account.phone_changed'); standing(state);
       const mandatory = await claim('v3', 'email');
       assert.equal(state === 'restricted' ? mandatory?.channel === 'email' : mandatory === null, true);
     }
