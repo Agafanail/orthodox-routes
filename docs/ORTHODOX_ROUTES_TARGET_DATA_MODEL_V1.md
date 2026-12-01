@@ -634,6 +634,8 @@ The [notification recipient boundary](BACKEND_DELETION_NOTIFICATION_BOUNDARY.md)
 
 ## 21. Backup and restore relationships
 
+The [phone delivery deletion boundary](BACKEND_DELETION_PHONE_BOUNDARY.md) checks fresh App/Auth standing bound to the existing attempt at current/legacy worker output, including lease/attempt waits. It adds no worker source locks and preserves restricted delivery, templates, deadlines and ACL. It does not erase phone/OTP source, preserve restriction evidence on its own or activate public deletion.
+
 Database exports contain Storage object metadata and checksums, not the objects themselves. A backup manifest links:
 
 - database archive checksum and schema migration version;
