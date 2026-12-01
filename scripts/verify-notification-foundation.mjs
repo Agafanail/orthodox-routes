@@ -8,6 +8,7 @@ import { verifyNotificationDeadlines } from './verify-notification-deadlines.mjs
 import { verifyVerifiedEmailBinding } from './verify-verified-email-binding.mjs';
 import { verifyNotificationPreferenceHandoff } from './verify-notification-preference-handoff.mjs';
 import { verifyDeletionNotificationBoundary } from './verify-deletion-notification-boundary.mjs';
+import { verifyDeletionNotificationCleanup } from './verify-deletion-notification-cleanup.mjs';
 
 const supabaseCli = fileURLToPath(new URL('../node_modules/supabase/dist/supabase.js', import.meta.url));
 
@@ -133,6 +134,8 @@ try {
     container, rpc, sql: (statement) => runSql(container, statement), literal: sqlLiteral });
   await verifyDeletionNotificationBoundary({ admin, actor: clients[0], accountId: identities[0].id,
     container, rpc, sql: (statement) => runSql(container, statement), literal: sqlLiteral });
+  await verifyDeletionNotificationCleanup({ admin, url, publicKey, container,
+    sql: (statement) => runSql(container, statement), literal: sqlLiteral });
   const firstNotificationId = runSql(container, `select app.create_notification(
     ${sqlLiteral(identities[0].id)}::uuid, 'ride.response.received', 'ride_response', gen_random_uuid(),
     '/trips', 'notifications.ride_response_received', '{"passenger_count":2}'::jsonb, 70
