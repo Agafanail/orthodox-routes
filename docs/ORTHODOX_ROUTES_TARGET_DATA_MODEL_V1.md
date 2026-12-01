@@ -624,6 +624,8 @@ Participant access to the disclosed exact locations and contact snapshots ends i
 
 Initial confirmation clamps its existing contact/exact-data deadline to thirty days after the earlier occurrence/accepted-snapshot arrival, preserving the immutable relationship guard when requested and offered times differ. It never extends an existing valid deadline or rewrites historical rows; see the [executable correction](BACKEND_AGREEMENT_DISCLOSURE_DEADLINE.md).
 
+The additional [participant disclosure guard](BACKEND_DELETION_DISCLOSURE_BOUNDARY.md) closes fresh contact/exact/proposed-detail access for an otherwise active counterparty when either referenced account is deleting/deleted. Existing restricted access, caller/participant/state/deadline checks, safe historical envelope and immutable stored snapshots remain; direct readers, list availability and pending-change detail visibility use the same ungranted check. This does not itself cancel agreements, erase data, revoke Auth/push or claim completed deletion.
+
 ## 21. Backup and restore relationships
 
 Database exports contain Storage object metadata and checksums, not the objects themselves. A backup manifest links:

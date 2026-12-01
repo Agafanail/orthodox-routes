@@ -12,6 +12,7 @@ import { verifyComplaintTargetedEmailProof } from './verify-complaint-targeted-e
 import { verifyAccountDeletionImpact } from './verify-account-deletion-impact.mjs';
 import { verifyComplaintRateBoundary } from './verify-complaint-rate-boundary.mjs';
 import { verifyComplaintVerificationBoundary } from './verify-complaint-verification-boundary.mjs';
+import { verifyDeletionDisclosureBoundary } from './verify-deletion-disclosure-boundary.mjs';
 
 const supabaseCli = fileURLToPath(new URL('../node_modules/supabase/dist/supabase.js', import.meta.url));
 const sections = ['needs_response', 'upcoming', 'listings', 'history'];
@@ -809,6 +810,9 @@ assert.equal(pendingDetail.change.action_required, false);
 assert.equal(pendingDetail.change.conditions.passenger_return_required, true);
 assert.equal(pendingDriverDetail.change.action_required, true);
 assert.deepEqual(pendingDriverDetail.change.conditions, pendingDetail.change.conditions);
+await verifyDeletionDisclosureBoundary({ agreementId: changePendingRide.agreement.agreement_id,
+  passenger: { id: identities[0].id, client: clients[0] }, driver: { id: identities[3].id, client: clients[3] },
+  sql: (statement) => runSql(container, statement), literal: sqlLiteral });
 
 assert.ok((await callRpc(clients[0], 'resolve_agreement_change', {
   p_accept: true, p_client_key: randomUUID(), p_proposal_id: changeProposal.proposal_id,
