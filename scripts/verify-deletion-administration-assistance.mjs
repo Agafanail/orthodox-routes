@@ -125,7 +125,8 @@ export async function verifyDeletionAdministrationAssistance({ sql, asyncSql, as
       from app.account where id = ${literal(owner.id)}::uuid;`));
     try {
       for (const state of ['deleting', 'deleted']) {
-        sql(`update app.account set status = ${literal(state)}, updated_at = clock_timestamp(), deleted_at = clock_timestamp() where id = ${literal(owner.id)}::uuid;`);
+        sql(`update app.account set status = ${literal(state)}, updated_at = clock_timestamp(),
+          deleted_at = case when ${literal(state)} = 'deleted' then clock_timestamp() else null end where id = ${literal(owner.id)}::uuid;`);
         assert.equal(Boolean((await invoke(owner.actor, 'current_deletion_administration_assistance')).error), true);
         assert.equal(Boolean((await invoke(owner.actor, 'request_deletion_administration_assistance', { p_church_id: churchPublic })).error), true);
       }
