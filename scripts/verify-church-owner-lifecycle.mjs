@@ -8,6 +8,7 @@ import { verifyChurchOwnerInviteCancellation } from './verify-church-owner-invit
 import { verifyChurchAdminReplacement } from './verify-church-admin-replacement.mjs';
 import { verifyChurchAdministrationCases } from './verify-church-administration-cases.mjs';
 import { verifyChurchCaseReconciliation } from './verify-church-case-reconciliation.mjs';
+import { verifyDeletionAdministrationAssistance } from './verify-deletion-administration-assistance.mjs';
 
 // This verifier has no remote URL/credential option: only the exact disposable local container.
 const inventory = spawnSync('docker', ['ps', '--format', '{{.Names}}'], { encoding: 'utf8' });
@@ -509,6 +510,8 @@ try {
     expectRefusal, transportDigest, definitions, otherRole });
   await verifyChurchCaseReconciliation({ sql, asyncSql, asOperator, literal, ids, execute, executeSql,
     expectRefusal, transportDigest, definitions, otherRole, waitForDatabaseCondition });
+  await verifyDeletionAdministrationAssistance({ sql, asyncSql, asOperator, literal, execute, container, waitForDatabaseCondition,
+    replacementAccountId: ids.replacementAccount });
 } finally {
   // Exact synthetic fixture scope only; no remote target, truncation, or unrelated records.
   sql(`begin;

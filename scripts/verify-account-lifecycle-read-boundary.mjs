@@ -14,6 +14,7 @@ export async function verifyAccountLifecycleReadBoundary({ actor, accountId, agr
     ['get_agreement_exact_place', { p_agreement_id: agreementId }],
     ['current_transport_items', {}], ['current_ride_agreements', {}], ['current_account', {}],
     ['current_notifications', {}], ['list_saved_places', {}], ['current_account_deletion_confirmation', {}],
+    ['current_deletion_administration_assistance', {}],
     ['export_current_account_data', {}], ['current_account_deletion_impact', {}],
     ['current_my_trips', {}], ['get_my_trip_details', { p_agreement_id: agreementId }],
   ];
