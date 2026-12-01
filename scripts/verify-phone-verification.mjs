@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import { verifyPhoneSmsLanguages } from './verify-phone-sms-languages.mjs';
 import { verifyPhoneDeliveryDeadlines } from './verify-phone-delivery-deadlines.mjs';
 import { verifyMandatoryPhoneSecurityEmail } from './verify-mandatory-phone-security-email.mjs';
+import { verifyDeletionPhoneBoundary } from './verify-deletion-phone-boundary.mjs';
 
 const supabaseCli = fileURLToPath(
   new URL('../node_modules/supabase/dist/supabase.js', import.meta.url),
@@ -595,6 +596,8 @@ try {
   await verifyPhoneSmsLanguages({ container, runSql, rpc, client: clients[0], admin, accountId: identities[0].id });
   await verifyPhoneDeliveryDeadlines({ container, runSql, rpc, client: clients[0], admin,
     accountId: identities[0].id, otherAccountId: identities[2].id });
+  await verifyDeletionPhoneBoundary({ container, sql: (statement) => runSql(container, statement), rpc,
+    client: clients[0], admin, accountId: identities[0].id });
 
   assert.equal(
     runSql(
