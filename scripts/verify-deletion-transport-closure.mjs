@@ -40,7 +40,7 @@ export async function verifyDeletionTransportClosure({ clients, identities, chur
   const awaiting = await rpc(clients[1], 'submit_passenger_response', {
     p_client_key: randomUUID(), p_occurrence_id: awaitingOffer.occurrence_id, p_request_id: awaitingRequest.request_id,
   });
-  for (const [offset, state] of [[54, 'draft'], [55, 'verification'], [56, 'restore']]) {
+  for (const [offset, state] of [[46, 'draft'], [47, 'verification'], [48, 'restore']]) {
     const request = await publishRequest(0, church, isoAfter(offset, 15), `DELETION_${state.toUpperCase()}`);
     sql(`update app.passenger_request set status = ${literal(state)} where public_id = ${literal(request.request_id)}::uuid;`);
   }
