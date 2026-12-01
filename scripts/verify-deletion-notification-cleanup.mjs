@@ -12,7 +12,7 @@ export async function verifyDeletionNotificationCleanup({ admin, url, publicKey,
   assert.equal(container === 'supabase_db_orthodox-routes' && origin.protocol === 'http:'
     && ['127.0.0.1', 'localhost'].includes(origin.hostname) && origin.pathname === '/'
     && !origin.username && !origin.password && !origin.search && !origin.hash, true);
-  const subjects = []; const processes = [];
+  const subjects = []; const processes = []; const pendingMutations = [];
   const password = `Synthetic-notification-cleanup-${randomUUID()}-Aa1!`;
   const rpc = async (client, name, args = {}) => {
     const result = await client.schema('api').rpc(name, args).abortSignal(AbortSignal.timeout(12_000));
@@ -138,7 +138,36 @@ export async function verifyDeletionNotificationCleanup({ admin, url, publicKey,
       ${expectedFailure(invoke, '55000')} rollback;`);
     assert.equal(graph(target), before); assert.equal(graph(witness), otherBefore);
 
-    const result = json(`select ${invoke};`);
+    // Both actual signed RPCs begin while active and wait before the new SHARE
+    // fence. A completed cleanup must win before either request can recreate data.
+    sql(`update app.account set status = 'active' where id = ${target};`);
+    const mutationGateName = `notification-mutations-${randomUUID()}`;
+    const mutationKeys = [randomUUID(), randomUUID()];
+    const mutationGate = launch(`begin; set application_name = ${literal(mutationGateName)};
+      select pg_advisory_xact_lock(hashtextextended(${literal(`${owner.id}:upsert_push_subscription:${mutationKeys[0]}`)}, 0));
+      select pg_advisory_xact_lock(hashtextextended(${literal(`${owner.id}:update_notification_preference:${mutationKeys[1]}`)}, 0));`);
+    const waitFor = async (condition) => {
+      const deadline = performance.now() + 5000;
+      while (sql(`select (${condition});`) !== 't') {
+        assert.equal(performance.now() < deadline, true, 'Notification mutation lifecycle barrier was not observed.'); await delay(40);
+      }
+    };
+    let result;
+    try {
+      await waitFor(`exists(select 1 from pg_stat_activity where application_name = ${literal(mutationGateName)} and state = 'idle in transaction')`);
+      for (const [name, args] of [
+        ['upsert_push_subscription', { p_client_key: mutationKeys[0], p_endpoint: `https://push.example.test/waiting-${randomUUID()}`,
+          p_device_label: 'Synthetic waiting subscription', p_p256dh_key: 'A'.repeat(43), p_auth_key: 'B'.repeat(22), p_vapid_key_version: 1 }],
+        ['update_notification_preference', { p_client_key: mutationKeys[1], p_ride_email_enabled: true, p_web_push_enabled: true }],
+      ]) pendingMutations.push(owner.actor.schema('api').rpc(name, args).abortSignal(AbortSignal.timeout(12_000))
+        .then((response) => response.error?.code === '42501'));
+      await waitFor(`(select count(*) from pg_stat_activity as waiter join pg_stat_activity as holder
+        on holder.pid = any(pg_blocking_pids(waiter.pid)) where holder.application_name = ${literal(mutationGateName)}
+          and (waiter.query like '%upsert_push_subscription%' or waiter.query like '%update_notification_preference%')) = 2`);
+      sql(`update app.account set status = 'deleting', deleted_at = null where id = ${target};`);
+      result = json(`select ${invoke};`);
+    } finally { finish(mutationGate); assert.equal(await mutationGate.done, 0); }
+    for (const pending of pendingMutations) assert.equal(await pending, true, 'A pre-deletion capability RPC recreated data after cleanup.');
     assert.equal(result.schema_version === 1 && result.subscriptions === 3 && result.preferences === 1
       && result.destinations > 0 && result.operations > 0 && result.jobs > 0 && result.deliveries > 0, true);
     assert.equal(graph(witness), otherBefore, 'Cleanup changed another account notification graph.');
@@ -172,15 +201,21 @@ export async function verifyDeletionNotificationCleanup({ admin, url, publicKey,
     const definition = () => sql(`select jsonb_build_object('oid', oid, 'body', md5(pg_get_functiondef(oid)), 'acl', proacl::text,
       'mode', provolatile, 'definer', prosecdef, 'config', proconfig) from pg_proc
       where oid = 'app.clear_deleting_account_notification_capabilities(uuid)'::regprocedure;`);
+    const mutations = () => sql(`select jsonb_agg(jsonb_build_object('oid', oid, 'body', md5(pg_get_functiondef(oid)),
+      'acl', proacl::text, 'mode', provolatile, 'definer', prosecdef, 'config', proconfig) order by oid)
+      from pg_proc where oid in ('api.upsert_push_subscription(text,text,text,integer,text,uuid)'::regprocedure,
+        'api.update_notification_preference(boolean,boolean,uuid,uuid)'::regprocedure);`);
+    const expectedMutations = mutations();
     const expected = definition();
     sql(readFileSync(new URL('../supabase/migrations/20261201130000_deletion_notification_cleanup.sql', import.meta.url), 'utf8'));
-    assert.equal(definition(), expected);
+    assert.equal(definition(), expected); assert.equal(mutations(), expectedMutations);
     assert.equal(sql(`select count(*) from pg_proc where oid = 'app.clear_deleting_account_notification_capabilities(uuid)'::regprocedure
       and provolatile = 'v' and not prosecdef and proconfig @> array['search_path=""'];`), '1');
     assert.equal(sql(`select count(*) from pg_index where indexrelid = 'private.push_subscription_account_cleanup'::regclass and indisvalid and indisready;`), '1');
-    process.stdout.write('Deletion notification cleanup verified: ungranted deleting-only erasure, all subscription states/destination copies/preferences/operations, retired leases, preserved known history, unrelated delivery, busy refusal, late full rollback, cross-owner refusal, exact-once retry and migration/index/ACL replay.\n');
+    process.stdout.write('Deletion notification cleanup verified: ungranted deleting-only erasure, all subscription states/destination copies/preferences/operations, retired leases, preserved known history, unrelated delivery, busy refusal, late full rollback, cross-owner refusal, already-running subscription/preference refusal, exact-once retry and migration/index/ACL replay.\n');
   } finally {
     for (const process of processes) finish(process); await Promise.all(processes.map((process) => process.done));
+    await Promise.allSettled(pendingMutations);
     for (const subject of subjects) {
       sql(`delete from app.account where id = ${literal(subject.id)}::uuid;`);
       const removed = await admin.auth.admin.deleteUser(subject.id); assert.equal(Boolean(removed.error), false);

@@ -1,6 +1,33 @@
 -- All subscription states can contain a destination/key, including revoked rows.
 create index if not exists push_subscription_account_cleanup on private.push_subscription(account_id, id);
 
+-- Registration/preference RPCs may already be waiting on an idempotency lock
+-- when deletion starts. Pin lifecycle after that wait, before receipts or writes.
+do $$ declare routine record; definition text; anchor text; checked_count integer := 0;
+begin
+  for routine in select oid from pg_proc where oid in (
+    'api.upsert_push_subscription(text,text,text,integer,text,uuid)'::regprocedure,
+    'api.update_notification_preference(boolean,boolean,uuid,uuid)'::regprocedure)
+  loop
+    checked_count := checked_count + 1;
+    definition := pg_get_functiondef(routine.oid);
+    if position('Notification capability account is unavailable.' in definition) = 0 then
+      anchor := '  prior := app.notification_operation_result(';
+      if position(anchor in definition) = 0 or position('pg_advisory_xact_lock' in definition) = 0 then
+        raise exception using errcode = '55000', message = 'Unexpected notification capability mutation definition.';
+      end if;
+      definition := replace(definition, anchor, '  perform 1 from app.account where id = actor_id for share;
+  if not found then raise exception using errcode = ''42501'', message = ''Notification capability account is unavailable.''; end if;
+  perform app.current_actor_id();
+' || anchor);
+    end if;
+    execute definition;
+  end loop;
+  if checked_count <> 2 then raise exception using errcode = '55000', message = 'Unexpected notification capability mutation inventory.'; end if;
+end; $$;
+alter function api.upsert_push_subscription(text,text,text,integer,text,uuid) set lock_timeout = '5s';
+alter function api.update_notification_preference(boolean,boolean,uuid,uuid) set lock_timeout = '5s';
+
 -- Trusted deletion phase only. Consent, lifecycle transition and orchestration
 -- belong to the caller; no API/service/operator capability is granted here.
 create or replace function app.clear_deleting_account_notification_capabilities(p_account_id uuid)
