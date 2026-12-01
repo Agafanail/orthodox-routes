@@ -22,7 +22,7 @@ export function parseOwnerArguments(args) {
     const key = args[index];
     if (key === '--execute' && !execute) { execute = true; continue; }
     if (key === '--support-deletion' && !supportDeletion) { supportDeletion = true; continue; }
-    if (!['--church', '--action', '--case', '--membership', '--invite', '--replacement', '--administration-case'].includes(key) || values.has(key)
+    if (!['--church', '--action', '--case', '--membership', '--invite', '--replacement', '--administration-case', '--assistance-request'].includes(key) || values.has(key)
       || !args[index + 1] || args[index + 1].startsWith('--')) throw new Error('Invalid owner command arguments.');
     values.set(key, args[++index]);
   }
@@ -31,6 +31,7 @@ export function parseOwnerArguments(args) {
   const inviteId = values.get('--invite');
   const replacementAccountId = values.get('--replacement');
   const administrationCaseId = values.get('--administration-case');
+  const assistanceRequestId = values.get('--assistance-request');
   if ((supportDeletion && !['archive_church', 'replace_church_admin'].includes(action))
     || !UUID.test(churchId ?? '') || !ACTIONS.includes(action)
     || !REFERENCE.test(reference ?? '') || (['remove_church_admin', 'replace_church_admin'].includes(action) || supportDeletion
@@ -38,10 +39,11 @@ export function parseOwnerArguments(args) {
       ? !UUID.test(inviteId ?? '') : inviteId !== undefined) || (action === 'replace_church_admin'
       ? !UUID.test(replacementAccountId ?? '') : replacementAccountId !== undefined)
     || (action === 'reconcile_church_administration_case' ? !UUID.test(administrationCaseId ?? '')
-      : administrationCaseId !== undefined)) throw new Error('Invalid owner command arguments.');
+      : administrationCaseId !== undefined)
+    || (assistanceRequestId !== undefined && (!supportDeletion || !UUID.test(assistanceRequestId)))) throw new Error('Invalid owner command arguments.');
   return { churchId, action, reference, execute, ...(membershipId ? { membershipId } : {}), ...(inviteId ? { inviteId } : {}),
     ...(replacementAccountId ? { replacementAccountId } : {}), ...(supportDeletion ? { supportDeletion: true } : {}),
-    ...(administrationCaseId ? { administrationCaseId } : {}) };
+    ...(administrationCaseId ? { administrationCaseId } : {}), ...(assistanceRequestId ? { assistanceRequestId } : {}) };
 }
 
 /** Only explicitly supplied operational service/password files; no application URL/key fallback. */
@@ -132,6 +134,8 @@ function safePrepared(value, options) {
     || !['archive_church', 'replace_church_admin'].includes(options.action)
     || !UUID.test(options.membershipId ?? '') || preview.membership_id !== options.membershipId
     || preview.administrator_count !== 1 || !UUID.test(preview.administration_case_id ?? ''))) throw failure();
+  if (options.assistanceRequestId !== undefined && (!options.supportDeletion || !UUID.test(options.assistanceRequestId)
+    || value.assistance_request_id !== options.assistanceRequestId || value.assistance_reference !== options.reference)) throw failure();
   if (options.action === 'reconcile_church_administration_case' && (!UUID.test(options.administrationCaseId ?? '')
     || preview.administration_case_id !== options.administrationCaseId || !UUID.test(preview.membership_id ?? '')
     || !['replacement', 'archive'].includes(preview.resolution)
@@ -141,6 +145,7 @@ function safePrepared(value, options) {
       status: preview.status, ...Object.fromEntries(counts.map((key) => [key, preview[key]])),
       ...(['remove_church_admin', 'replace_church_admin'].includes(options.action) || options.supportDeletion ? { membership_id: options.membershipId } : {}),
       ...(options.supportDeletion ? { administration_case_id: preview.administration_case_id } : {}),
+      ...(options.assistanceRequestId ? { assistance_request_id: options.assistanceRequestId } : {}),
       ...(options.action === 'reconcile_church_administration_case' ? { administration_case_id: options.administrationCaseId,
         membership_id: preview.membership_id, resolution: preview.resolution } : {}),
       ...(options.action === 'cancel_church_invite' ? { invite_id: options.inviteId } : {}),
@@ -148,6 +153,16 @@ function safePrepared(value, options) {
 }
 
 function prepareOperation(options, query) {
+  if (options.assistanceRequestId !== undefined) {
+    if (options.supportDeletion !== true || !UUID.test(options.assistanceRequestId)
+      || !UUID.test(options.membershipId ?? '')) throw failure();
+    if (options.action === 'replace_church_admin') return query(
+      'select ops.prepare_deletion_assistance_replacement($1::uuid, $2::uuid)',
+      [options.assistanceRequestId, options.replacementAccountId]);
+    if (options.action === 'archive_church') return query(
+      'select ops.prepare_deletion_assistance_archival($1::uuid)', [options.assistanceRequestId]);
+    throw failure();
+  }
   if (options.supportDeletion !== undefined) {
     if (options.supportDeletion !== true || !UUID.test(options.membershipId ?? '')) throw failure();
     if (options.action === 'replace_church_admin') return query(
@@ -231,6 +246,7 @@ export async function runOwnerCommand(options, { query, confirm, output, interac
     output(JSON.stringify({ operation_id: safe.operation_id, church_id: options.churchId, status: expectedStatus,
       ...(['remove_church_admin', 'replace_church_admin'].includes(options.action) || options.supportDeletion ? { membership_id: options.membershipId } : {}),
       ...(options.supportDeletion ? { administration_case_id: safe.preview.administration_case_id } : {}),
+      ...(options.assistanceRequestId ? { assistance_request_id: options.assistanceRequestId } : {}),
       ...(options.action === 'reconcile_church_administration_case' ? { administration_case_id: options.administrationCaseId,
         membership_id: safe.preview.membership_id, resolution: safe.preview.resolution } : {}),
       ...(options.action === 'cancel_church_invite' ? { invite_id: options.inviteId } : {}),

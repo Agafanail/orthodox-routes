@@ -461,6 +461,8 @@ try {
   assert.deepEqual(exportA.complaint_email_drafts, []);
   assert.deepEqual(exportA.deletion_confirmations, []);
   assert.deepEqual(exportB.deletion_confirmations, []);
+  assert.deepEqual(exportA.deletion_administration_assistance, []);
+  assert.deepEqual(exportB.deletion_administration_assistance, []);
   assert.deepEqual(exportA.church_administration, {
     schema_version: 1, memberships: [], invitations: [], events: [], archival_requests: [],
   });
