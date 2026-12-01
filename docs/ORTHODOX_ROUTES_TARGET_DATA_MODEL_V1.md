@@ -630,6 +630,8 @@ The separate ungranted [deletion transport phase](BACKEND_DELETION_TRANSPORT_CLO
 
 The prepared [Auth revocation adapter](BACKEND_DELETION_AUTH_REVOCATION.md) retains the opaque restrictive Auth FK target through selected-provider soft deletion while disabling login/sessions and clearing provider identity metadata. The shared actor/current-email guards also reject canonical Auth-deleted standing before App materialization, preventing stale-JWT recreation. No FK is weakened and no public deletion or full application erasure is activated. Native Auth audit and the protected ledger/restore remain separate responsibilities.
 
+The [notification recipient boundary](BACKEND_DELETION_NOTIFICATION_BOUNDARY.md) fences new destination copying with App lifecycle writers and rechecks canonical recipient state at current/legacy private handoff after waits. Restricted access and known accepted facts remain. No worker source lock, queue draining, physical capability erasure or public deletion operation is introduced; those cleanup/orchestration steps remain separate.
+
 ## 21. Backup and restore relationships
 
 Database exports contain Storage object metadata and checksums, not the objects themselves. A backup manifest links:

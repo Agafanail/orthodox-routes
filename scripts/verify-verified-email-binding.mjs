@@ -100,7 +100,8 @@ export async function verifyVerifiedEmailBinding({ admin, actor, accountId, orig
       'api.notification_worker_claim_job_v3(uuid,text[])'::regprocedure);`);
     const expectedDefinitions = definitions();
     sql(readFileSync(new URL('../supabase/migrations/20261020130000_verified_email_binding.sql', import.meta.url), 'utf8')
-      + '\n' + readFileSync(new URL('../supabase/migrations/20261201110000_auth_deleted_identity_boundary.sql', import.meta.url), 'utf8'));
+      + '\n' + readFileSync(new URL('../supabase/migrations/20261201110000_auth_deleted_identity_boundary.sql', import.meta.url), 'utf8')
+      + '\n' + readFileSync(new URL('../supabase/migrations/20261201120000_deletion_notification_boundary.sql', import.meta.url), 'utf8'));
     assert.equal(definitions(), expectedDefinitions); assert.equal(privateSource(), expectedPrivate);
     for (const role of ['anon', 'authenticated', 'service_role']) for (const fn of ['current_email_is_verified', 'notification_email_destination_is_current']) {
       assert.equal(sql(`select has_function_privilege('${role}', 'app.${fn}(uuid)', 'EXECUTE')::text;`), 'false');
