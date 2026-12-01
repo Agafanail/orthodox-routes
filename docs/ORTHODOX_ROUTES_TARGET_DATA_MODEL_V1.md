@@ -632,6 +632,8 @@ The prepared [Auth revocation adapter](BACKEND_DELETION_AUTH_REVOCATION.md) reta
 
 The [notification recipient boundary](BACKEND_DELETION_NOTIFICATION_BOUNDARY.md) fences new destination copying with App lifecycle writers and rechecks canonical recipient state at current/legacy private handoff after waits. Restricted access and known accepted facts remain. No worker source lock, queue draining, physical capability erasure or public deletion operation is introduced; those cleanup/orchestration steps remain separate.
 
+The separate ungranted [notification capability cleanup](BACKEND_DELETION_NOTIFICATION_CLEANUP.md) requires deleting standing, retires pending jobs/deliveries and erases owned destination copies, all subscriptions, preferences and operation receipts. Existing FKs clear only the retired subscription link; known outcome/history and other recipients remain. Busy/cross-owned graphs fail atomically, and an account/id index covers every subscription state. No canonical contact/location erasure or public deletion operation is introduced.
+
 ## 21. Backup and restore relationships
 
 Database exports contain Storage object metadata and checksums, not the objects themselves. A backup manifest links:

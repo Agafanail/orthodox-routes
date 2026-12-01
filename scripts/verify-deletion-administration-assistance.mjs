@@ -46,6 +46,7 @@ export async function verifyDeletionAdministrationAssistance({ sql, asyncSql, as
   try {
     const owner = await makeUser(); const other = await makeUser();
     sql(asOperator(`select app.close_deleting_account_transport(${literal(owner.id)}::uuid);`), '42501');
+    sql(asOperator(`select app.clear_deleting_account_notification_capabilities(${literal(owner.id)}::uuid);`), '42501');
     process.stdout.write('Deletion transport operator denial verified through the isolated native login.\n');
     sql(`insert into app.church(id, public_id, slug, official_name, address_display, locality, country_code,
       timezone, status, created_by, location) values (${literal(churchId)}::uuid, ${literal(churchPublic)}::uuid,
