@@ -619,3 +619,8 @@ Accessed 6 August 2026; the Bird Messages API and region references were refresh
 ## 22. Approval status
 
 This document is approved as the selected Backend and Integration Architecture V1. The backend and integration architecture roadmap phase is complete; Core multi-user platform is the active next phase. This approval selects the architecture, but it does not implement backend code, configure providers, create infrastructure, or authorize multiple later phases in one task.
+
+
+## Owner-approved target amendments — 2026-12-01
+
+The [December decisions](UX_COPY_CONSOLIDATED_OWNER_DECISIONS_2026-12-01.md) update target UX/product constraints, not evidence of executable behavior. Mandatory deletion-purpose email consent is superseded by two explicit authenticated in-app actions; fresh reauthentication and all existing identity, membership, authorization, privacy, locking, idempotency, audit, retention and session-revocation requirements remain. Prepared email-consent delivery must remain inactive. A separate implementation must establish the new protected execution contract and test races/retries. Remove self-service export UI only; preserve protected data access for legally required verified requests handled through Help. The intended launch country is Poland, subject to actual establishment and legal review; no provider, deployment, secret or production activation change follows from this amendment. All other architecture choices remain unchanged unless explicitly revised.

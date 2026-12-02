@@ -799,7 +799,7 @@ describe('Notifications and profile review states', () => {
     expect(document.querySelector('[data-return-bar]')?.textContent).toContain('группе 5');
   });
 
-  it('records the pending reviews and the publishing rule in the documents, and approves none of them', () => {
+  it('preserves the historical review checklist and the current publishing rule', () => {
     const copy = readFileSync(resolve(process.cwd(), 'docs/ORTHODOX_ROUTES_UX_COPY_LOCALIZATION_V1.md'), 'utf8');
     const architecture = readFileSync(resolve(process.cwd(), 'docs/ORTHODOX_ROUTES_INFORMATION_ARCHITECTURE_V2.md'), 'utf8');
 
@@ -817,9 +817,12 @@ describe('Notifications and profile review states', () => {
       expect(`${place}: ${checklist.includes(place)}`).toBe(`${place}: true`);
     });
 
-    /* Deferred and new strings stay proposals in the corpus. */
-    expect(copy).toContain('| Приглашение администратора | Вас приглашают управлять страницей храма «{church}» | Приглашение управлять страницей храма |');
-    expect(copy).not.toMatch(/Нашлось подходящее объявление на \{date\} \| [^|]*Утверждено/);
+    /* The December owner decision supersedes the historically deferred invitation copy. */
+    expect(copy).toContain('| Приглашение администратора | Вас приглашают стать администратором страницы храма «{church}» | Приглашение управлять страницей храма |');
+    expect(copy).toContain('Найдено подходящее объявление на {date}');
+    expect(copy).toContain('Регулярная поездка заканчивается {date}. Её можно продлить ещё на 8 недель.');
+    expect(copy).toContain('Условия использования изменились. Ознакомьтесь с новой версией.');
+    expect(copy).toContain('Ответ на вашу просьбу');
 
     /* The owner-approved product rule lives in IA §17.1 and keeps the earlier rule beside it. */
     const section = architecture.slice(architecture.indexOf('### 17.1.'), architecture.indexOf('### 17.2.'));
