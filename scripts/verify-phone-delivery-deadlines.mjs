@@ -149,7 +149,8 @@ export async function verifyPhoneDeliveryDeadlines({ container, runSql, rpc, cli
       'api.phone_worker_claim_delivery_v3(uuid,uuid)'::regprocedure,
       'api.verify_phone_code(uuid,text)'::regprocedure);`);
     const expectedDefinitions = definitions(), expectedRows = digest(clampedId);
-    sql(readFileSync(new URL('../supabase/migrations/20261020110000_phone_delivery_deadlines.sql', import.meta.url), 'utf8'));
+    sql(readFileSync(new URL('../supabase/migrations/20261020110000_phone_delivery_deadlines.sql', import.meta.url), 'utf8')
+      + readFileSync(new URL('../supabase/migrations/20261201140000_deletion_phone_boundary.sql', import.meta.url), 'utf8'));
     assert.equal(definitions(), expectedDefinitions); assert.equal(digest(clampedId), expectedRows);
     for (const role of ['anon', 'authenticated', 'service_role']) {
       assert.equal(sql(`select has_function_privilege('${role}', 'api.phone_worker_claim_delivery_v3(uuid,uuid)', 'EXECUTE')::text;`),

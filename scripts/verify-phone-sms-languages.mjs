@@ -68,7 +68,9 @@ export async function verifyPhoneSmsLanguages({ container, runSql, rpc, client, 
       'definition', pg_get_functiondef(routine.oid), 'acl', routine.proacl) order by routine.oid)
       from pg_proc as routine join pg_namespace as namespace on namespace.oid = routine.pronamespace
       where namespace.nspname in ('api','ops') and routine.prokind = 'f';`);
-    const migration = readFileSync(new URL('../supabase/migrations/20261019130000_phone_sms_languages.sql', import.meta.url), 'utf8');
+    const migration = readFileSync(new URL('../supabase/migrations/20261019130000_phone_sms_languages.sql', import.meta.url), 'utf8')
+      + readFileSync(new URL('../supabase/migrations/20261020110000_phone_delivery_deadlines.sql', import.meta.url), 'utf8')
+      + readFileSync(new URL('../supabase/migrations/20261201140000_deletion_phone_boundary.sql', import.meta.url), 'utf8');
     const beforeDefinitions = definitions(); const beforeRows = sourceDigest();
     const frozen = sql(`select jsonb_agg(jsonb_build_array(id, sms_template_version, sms_language) order by id)
       from ops.phone_verification_attempt where account_id = '${accountId}';`);

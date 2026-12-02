@@ -634,6 +634,8 @@ The [notification recipient boundary](BACKEND_DELETION_NOTIFICATION_BOUNDARY.md)
 
 The separate ungranted [notification capability cleanup](BACKEND_DELETION_NOTIFICATION_CLEANUP.md) requires deleting standing, retires pending jobs/deliveries and erases owned destination copies, all subscriptions, preferences and operation receipts. Existing FKs clear only the retired subscription link; known outcome/history and other recipients remain. Busy/cross-owned graphs fail atomically, and an account/id index covers every subscription state. No canonical contact/location erasure or public deletion operation is introduced.
 
+The [phone delivery deletion boundary](BACKEND_DELETION_PHONE_BOUNDARY.md) checks fresh App/Auth standing bound to the existing attempt at current/legacy worker output, including lease/attempt waits. It adds no worker source locks and preserves restricted delivery, templates, deadlines and ACL. It does not erase phone/OTP source, preserve restriction evidence on its own or activate public deletion.
+
 ## 21. Backup and restore relationships
 
 Database exports contain Storage object metadata and checksums, not the objects themselves. A backup manifest links:
