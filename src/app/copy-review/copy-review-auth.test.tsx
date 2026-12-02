@@ -613,8 +613,8 @@ describe('Group 7: registration and publication journey', { timeout: 20000 }, ()
     expect(proposals).not.toContain('`auth.email.notify_hint`');
     expect(copy).toContain('| `request.published` | Просьба опубликована | Утверждено 19.10.2026 (группа 7) |');
     expect(copy).toContain('| `offer.published.recurring` | Регулярная поездка опубликована | Утверждено 19.10.2026 (группа 7) |');
-    // The deferred reviews outside group 7 stay open.
-    expect(copy).toContain('| Приглашение администратора | Вас приглашают управлять страницей храма «{church}» | Приглашение управлять страницей храма |');
+    // Later owner decisions supersede the historically deferred invitation copy.
+    expect(copy).toContain('| Приглашение администратора | Вас приглашают стать администратором страницы храма «{church}» | Приглашение управлять страницей храма |');
     expect(copy).not.toMatch(/Нашлось подходящее объявление на \{date\} \| [^|]*Утверждено/);
     expect(architecture).toContain('**Уточнение 19 октября 2026 года**');
     expect(scope).toContain('**Уточнение 19 октября 2026 года**');
