@@ -819,7 +819,10 @@ describe('Notifications and profile review states', () => {
 
     /* The December owner decision supersedes the historically deferred invitation copy. */
     expect(copy).toContain('| Приглашение администратора | Вас приглашают стать администратором страницы храма «{church}» | Приглашение управлять страницей храма |');
-    expect(copy).not.toMatch(/Нашлось подходящее объявление на \{date\} \| [^|]*Утверждено/);
+    expect(copy).toContain('Найдено подходящее объявление на {date}');
+    expect(copy).toContain('Регулярная поездка заканчивается {date}. Её можно продлить ещё на 8 недель.');
+    expect(copy).toContain('Условия использования изменились. Ознакомьтесь с новой версией.');
+    expect(copy).toContain('Ответ на вашу просьбу');
 
     /* The owner-approved product rule lives in IA §17.1 and keeps the earlier rule beside it. */
     const section = architecture.slice(architecture.indexOf('### 17.1.'), architecture.indexOf('### 17.2.'));

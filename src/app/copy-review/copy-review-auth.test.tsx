@@ -615,7 +615,10 @@ describe('Group 7: registration and publication journey', { timeout: 20000 }, ()
     expect(copy).toContain('| `offer.published.recurring` | Регулярная поездка опубликована | Утверждено 19.10.2026 (группа 7) |');
     // Later owner decisions supersede the historically deferred invitation copy.
     expect(copy).toContain('| Приглашение администратора | Вас приглашают стать администратором страницы храма «{church}» | Приглашение управлять страницей храма |');
-    expect(copy).not.toMatch(/Нашлось подходящее объявление на \{date\} \| [^|]*Утверждено/);
+    expect(copy).toContain('Найдено подходящее объявление на {date}');
+    expect(copy).toContain('Регулярная поездка заканчивается {date}. Её можно продлить ещё на 8 недель.');
+    expect(copy).toContain('Условия использования изменились. Ознакомьтесь с новой версией.');
+    expect(copy).toContain('Ответ на вашу просьбу');
     expect(architecture).toContain('**Уточнение 19 октября 2026 года**');
     expect(scope).toContain('**Уточнение 19 октября 2026 года**');
     // Decision 109 in both approved documents.
